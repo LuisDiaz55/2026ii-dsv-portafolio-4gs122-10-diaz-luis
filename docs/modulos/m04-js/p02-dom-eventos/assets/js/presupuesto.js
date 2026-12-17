@@ -93,7 +93,13 @@ function crearFila(servicio) {
 //   Convierte SERVICIOS en filas con map(crearFila) y colócalas con replaceChildren(...).
 //   En el Paso 2.2 la completarás con los filtros.
 function pintarTabla() {
-
+  const categoria = filtroCategoria.value;
+  const texto = buscar.value.trim().toLowerCase();
+  const visibles = SERVICIOS.filter((s) =>
+    (categoria === "todas" || s.categoria === categoria) &&
+    s.nombre.toLowerCase().includes(texto));
+  tablaServicios.replaceChildren(...visibles.map(crearFila));
+  sinResultados.hidden = visibles.length > 0;
 }
 
 // =====================================================================
@@ -102,12 +108,22 @@ function pintarTabla() {
 
 // TODO 2.1 llenarCategorias(): una <option> por cada categoría distinta.
 function llenarCategorias() {
-
+  const categorias = [...new Set(SERVICIOS.map((s) => s.categoria))];
+  const opciones = categorias.map((categoria) => {
+    const opcion = document.createElement("option");
+    opcion.value = categoria;
+    opcion.textContent = categoria;
+    return opcion;
+  });
+  filtroCategoria.append(...opciones);
 }
 
 // TODO 2.2 Vuelve a pintarTabla() y agrégale los dos filtros (categoría y texto).
 
 // TODO 2.3 Escribe aquí los tres addEventListener de los filtros.
+filtroCategoria.addEventListener("change", pintarTabla);
+buscar.addEventListener("input", pintarTabla);
+filtroEspecie.addEventListener("change", pintarPlan);
 
 
 // =====================================================================
@@ -117,17 +133,64 @@ function llenarCategorias() {
 // TODO 3.1 precioSegunEspecie(servicio): devuelve precioPerro o precioGato
 //   según lo elegido en filtroEspecie.
 function precioSegunEspecie(servicio) {
-
+  return filtroEspecie.value === "perro" ? servicio.precioPerro : servicio.precioGato;
 }
 
 // TODO 3.2 pintarPlan(): lista del plan, aviso de plan vacío y total.
 function pintarPlan() {
+  // 1. De códigos a servicios completos
+  const elegidos = plan.map((codigo) => SERVICIOS.find((s) => s.codigo === codigo));
 
+  // 2. Un <li> por servicio
+  const items = elegidos.map((servicio) => {
+    const li = document.createElement("li");
+    li.dataset.codigo = servicio.codigo;
+
+    const precio = precioSegunEspecie(servicio);
+    const texto = document.createElement("span");
+    texto.textContent = precio === null
+      ? `${servicio.nombre} · no aplica a esta especie`
+      : `${servicio.nombre} · ${formatearPrecio(precio)}`;
+    if (precio === null) texto.classList.add("no-suma");
+
+    const quitar = document.createElement("button");
+    quitar.type = "button";
+    quitar.textContent = "Quitar";
+    li.append(texto, quitar);
+    return li;
+  });
+  listaPlan.replaceChildren(...items);
+
+  // 3. Aviso de plan vacío: visible solo si no hay nada
+  planVacio.hidden = plan.length > 0;
+
+  // 4. Total
+  const total = elegidos.reduce((suma, s) => suma + (precioSegunEspecie(s) ?? 0), 0);
+  totalPlan.textContent = formatearPrecio(total);
 }
 
 // TODO 3.3 UN solo manejador "click" en tablaServicios para todos los «Agregar».
+tablaServicios.addEventListener("click", (event) => {
+  const boton = event.target.closest("button[data-codigo]");
+  if (!boton) return; // el clic no fue en un botón
+
+  const codigo = boton.dataset.codigo; // "VAC-01"
+  if (!plan.includes(codigo)) { // sin repetir
+    plan.push(codigo);
+    pintarTabla(); // para que la fila muestre «En el plan»
+    pintarPlan(); // para que se vea en «Mi plan»
+  }
+});
 
 // TODO 3.4 UN solo manejador "click" en listaPlan para todos los «Quitar».
+listaPlan.addEventListener("click", (event) => {
+  const boton = event.target.closest("button");
+  if (!boton) return;
+  const codigo = boton.closest("li").dataset.codigo;
+  plan.splice(plan.indexOf(codigo), 1);
+  pintarTabla();
+  pintarPlan();
+});
 
 
 // =====================================================================
@@ -135,28 +198,80 @@ function pintarPlan() {
 // =====================================================================
 
 // TODO 4.1 Referencias a los cuatro campos y arreglo campos (ver la guía).
+const { dueno, correo, mascota, fecha } = formSolicitud.elements;
+const campos = [dueno, correo, mascota, fecha];
 
 
 // TODO 4.2 mensajePara(campo): devuelve el texto del error según campo.validity,
 //   o "" si el campo es válido.
 function mensajePara(campo) {
-
+  const v = campo.validity;
+  if (v.valueMissing) return "Este dato es obligatorio.";
+  if (v.typeMismatch) return "Escribe un correo válido, por ejemplo nombre@dominio.com.";
+  if (v.tooShort) return `Escribe al menos ${campo.minLength} caracteres.`;
+  if (v.customError) return campo.validationMessage;
+  return ""; // sin errores
 }
 
 // TODO 4.3 mostrarError(campo): escribe el mensaje en el <span id="error-..."> del campo
 //   y pone o quita la clase "invalido".
 function mostrarError(campo) {
-
+  document.querySelector(`#error-${campo.id}`).textContent = mensajePara(campo);
+  campo.classList.toggle("invalido", !campo.validity.valid);
 }
 
 // TODO 4.4 revisarFecha(): la clínica no atiende los domingos (setCustomValidity).
 function revisarFecha() {
-
+  fecha.setCustomValidity(""); // 1. limpiar siempre primero
+  if (fecha.value) { // 2. solo si eligió una fecha
+    const dia = new Date(`${fecha.value}T12:00`).getDay();
+    if (dia === 0) {
+      fecha.setCustomValidity("La clínica no atiende los domingos. Elige otro día.");
+    }
+  }
 }
 
 // TODO 4.5 Manejador "input" en formSolicitud: revisa el campo que cambió.
+formSolicitud.addEventListener("input", (event) => {
+  if (event.target === fecha) revisarFecha(); // la fecha tiene su regla propia
+  mostrarError(event.target);
+});
 
 // TODO 4.6 Manejador "submit" en formSolicitud: valida, arma la solicitud y muestra el resumen.
+formSolicitud.addEventListener("submit", (event) => {
+  event.preventDefault();
+
+  // 1. Validar los campos
+  revisarFecha();
+  campos.forEach(mostrarError);
+  if (!formSolicitud.checkValidity()) {
+    campos.find((c) => !c.validity.valid).focus();
+    resumen.textContent = "Revisa los datos marcados.";
+    return;
+  }
+
+  // 2. El plan no puede estar vacío
+  if (plan.length === 0) {
+    resumen.textContent = "Agrega al menos un servicio a tu plan antes de enviar la solicitud.";
+    return;
+  }
+
+  // 3. Armar la solicitud
+  const datos = Object.fromEntries(new FormData(formSolicitud));
+  const solicitud = {
+    ...datos, // dueno, correo, mascota, fecha
+    especie: filtroEspecie.value,
+    servicios: [...plan],
+    total: totalPlan.textContent,
+  };
+  console.log("Solicitud enviada:", solicitud);
+
+  resumen.textContent =
+    `Gracias, ${solicitud.dueno}. Recibimos la solicitud para ${solicitud.mascota} ` +
+    `(${plan.length} servicio(s), ${solicitud.total}) para el ${solicitud.fecha}. ` +
+    `Te escribiremos a ${solicitud.correo}.`;
+  formSolicitud.reset();
+});
 
 
 // =====================================================================
@@ -164,6 +279,6 @@ function revisarFecha() {
 // =====================================================================
 // TODO Llama aquí, en este orden, a llenarCategorias(), pintarTabla() y pintarPlan().
 //   (Ve descomentando cada línea cuando hayas escrito su función.)
-// llenarCategorias();
-// pintarTabla();
-// pintarPlan();
+llenarCategorias();
+pintarTabla();
+pintarPlan();

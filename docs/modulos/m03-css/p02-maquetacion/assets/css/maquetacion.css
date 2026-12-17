@@ -119,9 +119,10 @@ body>footer {
       Paso 4 de la guía.
    --------------------------------------------------------------------- */
 #glosario dt {
-  position: sticky;
-  top: 0;
-  padding: var(--e1) 0;
-  background-color: var(--fondo);   /* fondo opaco: el término siguiente cubre al anterior */
-  border-bottom: 1px solid var(--borde);
+   position: sticky;
+   top: 0;
+   padding: var(--e1) 0;
+   background-color: var(--fondo);
+   /* fondo opaco: el término siguiente cubre al anterior */
+   border-bottom: 1px solid var(--borde);
 }
