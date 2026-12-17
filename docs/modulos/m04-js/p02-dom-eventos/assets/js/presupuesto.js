@@ -58,7 +58,35 @@ function crearCelda(texto, clase) {
 //   Usa crearCelda cinco veces y crea a mano la celda del botón.
 //   Sigue el molde de la guía (Paso 1.3).
 function crearFila(servicio) {
+  const fila = document.createElement("tr");
+  fila.dataset.codigo = servicio.codigo;               // el código del servicio
 
+  fila.append(
+    crearCelda(servicio.codigo),
+    crearCelda(servicio.nombre),                       // nombre
+    crearCelda(servicio.categoria),                       // categoría
+    crearCelda(formatearPrecio(servicio.precioPerro),
+      servicio.precioPerro === null ? "no-aplica" : ""),
+    crearCelda(formatearPrecio(servicio.precioGato),
+      servicio.precioGato === null ? "no-aplica" : "")                   // precio gato: mismo patrón que perro
+  );
+
+  const boton = document.createElement("button");
+  boton.type = "button";
+  boton.dataset.codigo = servicio.codigo;              // el código, igual que la fila
+  const celdaBoton = document.createElement("td");
+  celdaBoton.append(boton);
+  fila.append(celdaBoton);
+
+  if (plan.includes(servicio.codigo)) {
+    fila.classList.add("en-plan");
+    boton.textContent = "En el plan";
+    boton.disabled = true;                  // true o false
+  } else {
+    boton.textContent = "Agregar";               // el texto del botón cuando no está en el plan
+  }
+
+  return fila;
 }
 
 // TODO 1.4 pintarTabla(): primera versión, sin filtros.
