@@ -282,10 +282,50 @@ formSolicitud.addEventListener("submit", (event) => {
 const controles = [filtroCategoria, filtroEspecie, buscar, formSolicitud.querySelector("button")];
 
 // =====================================================================
+// PASO 3 · Carga asíncrona desde JSON con fetch (Práctica 3)
+// =====================================================================
+async function cargarServicios() {
+  // Estado «cargando»
+  estadoCarga.classList.remove("con-error"); // por si venía de un error anterior
+  mensajeCarga.textContent = "Cargando servicios…";
+  btnReintentar.hidden = true;
+  controles.forEach((control) => { control.disabled = true; });
+
+  try {
+    const respuesta = await fetch("data/servicios.json");
+    if (!respuesta.ok) { // 404, 500…
+      throw new Error(`el servidor respondió ${respuesta.status} (${respuesta.statusText})`);
+    }
+    const datos = await respuesta.json();
+    servicios = datos.servicios;
+    console.log(`Servicios cargados: ${servicios.length} (actualizado el ${datos.actualizado})`);
+
+    filtroCategoria.replaceChildren(filtroCategoria.options[0]); // deja solo «Todas»
+    llenarCategorias();
+    pintarTabla();
+    pintarPlan();
+    mensajeCarga.textContent = ""; // todo bien: sin mensaje
+  } catch (error) {
+    console.error("No se pudieron cargar los servicios:", error);
+    estadoCarga.classList.add("con-error"); // el CSS lo pinta en rojo
+    if (error instanceof TypeError) {
+      mensajeCarga.textContent = "No se pudo conectar para leer los servicios. " +
+        "Revisa que la página se abra con un servidor (http://), no con doble clic.";
+    } else if (error instanceof SyntaxError) {
+      mensajeCarga.textContent = "El archivo de servicios no tiene un formato JSON válido.";
+    } else {
+      mensajeCarga.textContent = `No se pudieron leer los servicios: ${error.message}.`;
+    }
+    btnReintentar.hidden = false; // mostrar Reintentar
+  } finally {
+    controles.forEach((control) => { control.disabled = false; });
+  }
+}
+
+btnReintentar.addEventListener("click", cargarServicios);
+
+// =====================================================================
 // INICIO
 // =====================================================================
-// TODO Llama aquí, en este orden, a llenarCategorias(), pintarTabla() y pintarPlan().
-//   (Ve descomentando cada línea cuando hayas escrito su función.)
-llenarCategorias();
-pintarTabla();
 pintarPlan();
+cargarServicios();
